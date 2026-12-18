@@ -1,7 +1,7 @@
 set -euo pipefail
 [[ $EUID == 0 ]] || { echo 'Run only from the trusted server-side installation.' >&2; exit 1; }
 umask 077
-export PATH=/usr/local/bin:/usr/bin:/bin
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin
 scripts=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 plugin=/opt/weixin-reminders
 state=/home/openclaw/.openclaw
@@ -11,6 +11,17 @@ service=openclaw-gateway.service
 exec 9>/run/we-assistant-release.lock
 flock -n 9 || { echo 'Another release is running.' >&2; exit 1; }
 [[ -d "$plugin" && ! -L "$plugin" ]]
+for tool in runuser systemctl journalctl curl timeout python3; do
+    command -v "$tool" >/dev/null || { echo "Missing release dependency: $tool" >&2; exit 1; }
+done
+runuser -u openclaw -- /bin/sh -ec '
+    for workspace do
+        test -d "$workspace" && test ! -L "$workspace" && test -w "$workspace" && test -x "$workspace" || exit 1
+    done
+' check-workspaces "$state/workspace-tt" "$state/workspace-partner" || {
+    echo 'Cannot access both rule directories as openclaw; refusing to stop the gateway.' >&2
+    exit 1
+}
 install -d -m700 "$backups"
 stage=$(mktemp -d /opt/.we-assistant.XXXXXXXX)
 cleanup_stage() {
@@ -62,16 +73,22 @@ PY
 }
 
 install_rules() {
-    local source=$1
+    local source=$1 agent file target failed=0
     for agent in tt partner; do
         for file in AGENTS.md SOUL.md; do
-            runuser -u openclaw -- /bin/sh -ec '
+            target="$state/workspace-$agent/$file"
+            if [[ ! -L "$target" ]] && cmp -s "$source/$agent-$file" "$target"; then continue; fi
+            if ! runuser -u openclaw -- /bin/sh -ec '
                 temporary=$(mktemp "$1.XXXXXXXX")
                 cat > "$temporary"
                 mv -T "$temporary" "$1"
-            ' install-rule "$state/workspace-$agent/$file" < "$source/$agent-$file"
+            ' install-rule "$target" < "$source/$agent-$file"; then
+                echo "Could not install $agent/$file" >&2
+                failed=1
+            fi
         done
     done
+    return "$failed"
 }
 
 restore_previous() {
@@ -82,7 +99,7 @@ restore_previous() {
         if [[ -d "$plugin" ]]; then mv "$plugin" "$stage/failed"; fi
         mv "$stage/original" "$plugin"
     fi
-    install_rules "$previous"
+    install_rules "$previous" || echo 'Rule restoration incomplete; restarting the previous plugin for recovery.' >&2
     systemctl start "$service"
     bash "$scripts/health-check.sh"
     exit 1
