@@ -16,8 +16,8 @@
     "defaults": { "model": { "primary": "relay/gpt-6.3-astra" }, "userTimezone": "Asia/Shanghai", "skipBootstrap": true, "thinkingDefault": "medium" },
     "entries": {
       "main": { "default": true, "workspace": "/home/openclaw/.openclaw/unbound" },
-      "tt": { "workspace": "/home/openclaw/.openclaw/workspace-tt", "tools": { "alsoAllow": ["weixin_reminder"] } },
-      "partner": { "workspace": "/home/openclaw/.openclaw/workspace-partner", "tools": { "alsoAllow": ["weixin_reminder"] } }
+      "tt": { "workspace": "/home/openclaw/.openclaw/workspace-tt", "tools": { "alsoAllow": ["weixin_reminder", "we_search", "we_memory"] } },
+      "partner": { "workspace": "/home/openclaw/.openclaw/workspace-partner", "tools": { "alsoAllow": ["weixin_reminder", "we_search", "we_memory"] } }
     }
   },
   "bindings": [
@@ -31,7 +31,14 @@
   "tools": {
     "profile": "minimal",
     "deny": ["group:runtime", "group:fs", "group:sessions", "group:ui", "group:nodes", "group:messaging", "group:web", "gateway", "agents_list", "plugins", "openclaw"],
-    "gatewayPolicy": { "allow": ["session_status", "weixin_reminder"], "actions": { "weixin_reminder": ["list", "add", "update", "cancel"] }, "automations": { "scope": "caller", "allowCommandJobs": false } }
+    "gatewayPolicy": {
+      "allow": ["session_status", "weixin_reminder", "we_search", "we_memory"],
+      "actions": {
+        "weixin_reminder": ["list", "add", "update", "cancel"],
+        "we_memory": ["list", "search", "save", "update", "complete", "reopen", "delete"]
+      },
+      "automations": { "scope": "caller", "allowCommandJobs": false }
+    }
   },
   "memory": { "search": { "enabled": false } },
   "commands": { "native": false, "nativeSkills": false, "text": true, "bash": false, "config": false, "restart": false, "plugins": false, "debug": false, "mcp": false }

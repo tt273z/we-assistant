@@ -1,7 +1,12 @@
 {
   "name": "we-assistant",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=24.16.0 <25 || >=26.1.0" },
+  "scripts": {
+    "check": "node scripts/package.mjs --check",
+    "build": "node scripts/package.mjs"
+  },
   "openclaw": { "extensions": ["./index.mjs"] }
 }
