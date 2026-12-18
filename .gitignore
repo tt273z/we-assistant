@@ -6,3 +6,6 @@
 names-*.md
 node_modules/
 dist/
+.build-*/
+*.tar.gz
+*.tar.gz.sha256

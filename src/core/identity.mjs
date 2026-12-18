@@ -1,11 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-
-export const channel = 'openclaw-weixin';
-export const databasePath = join(process.env.OPENCLAW_STATE_DIR || join(homedir(), '.openclaw'), 'weixin-reminders.sqlite');
-export const names = JSON.parse(readFileSync(new URL('./settings.local.json', import.meta.url), 'utf8'));
+import { channel } from './config.mjs';
 
 export function route(config, agent) {
   if (!['tt', 'partner'].includes(agent)) return;
@@ -31,24 +25,4 @@ export function identify(config, context) {
   if (context.agentAccountId && context.agentAccountId !== target.accountId) return;
   if (context.requesterSenderId && context.requesterSenderId !== target.to) return;
   return { ...target, partner: counterpart(config, target) };
-}
-
-export async function sendText(api, config, target, text) {
-  const adapter = await api.runtime.channel.outbound.loadAdapter(channel);
-  const result = await adapter?.sendText?.({ cfg: config, accountId: target.accountId, to: target.to, text });
-  return result?.messageId;
-}
-
-export function registerBoundTool(api, definition, run) {
-  api.registerTool(context => ({
-    ...definition,
-    async execute(_callId, params, signal) {
-      const config = context.getRuntimeConfig?.() ?? context.config ?? api.config;
-      const target = identify(config, context);
-      if (!target) throw new Error('仅支持已绑定的本人微信私聊。');
-      context.assertInvocationCurrent?.();
-      const details = await run({ api, config, target, params, signal });
-      return { content: [{ type: 'text', text: JSON.stringify(details) }], details };
-    }
-  }), { name: definition.name, optional: true });
 }
