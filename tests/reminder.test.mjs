@@ -1,0 +1,34 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fixture } from './fixtures.mjs';
+import { openStore } from '../src/core/database.mjs';
+const { manage, deliver } = await import('../index.mjs');
+
+test('recurring partner reminders are claimed once; receiver can cancel but not edit', async test => {
+  const { config, path, first, second } = fixture(test);
+  const now = Date.parse('2026-12-16T09:59:00Z');
+  const add = { action: 'add', text: '喝水', time: '18:00', weekdays: [3], recipient: 'partner' };
+  const { id } = manage(path, first, add, now);
+  assert.equal(manage(path, first, add, now).id, id);
+  assert.throws(() => manage(path, second, { action: 'update', id, text: 'x' }, now));
+  const database = openStore(path);
+  test.after(() => database.close());
+  const sent = [];
+  const tick = () => deliver(database, config, async (target, text) => sent.push([target.to, text]), now + 60000);
+  await Promise.all([tick(), tick()]);
+  assert.deepEqual(sent, [[second.to, '甲提醒：喝水']]);
+  assert.equal(manage(path, first, { action: 'list' })[0].beijingTime, '2026-12-23 18:00:00');
+  assert.equal(manage(path, second, { action: 'cancel', id }).cancelled, id);
+});
+
+test('changed binding fails closed without sending to a replacement', async test => {
+  const { config, path, first } = fixture(test);
+  manage(path, first, { action: 'add', recipient: 'partner', text: 'hello', afterSeconds: 2 }, 1000);
+  config.cron.agents.partner.delivery.to = 'different';
+  const database = openStore(path);
+  test.after(() => database.close());
+  let calls = 0;
+  await deliver(database, config, () => ++calls, 3000);
+  assert.equal(calls, 0);
+  assert.equal(manage(path, first, { action: 'list' })[0].status, 'failed');
+});

@@ -1,4 +1,4 @@
-import { registerBoundTool } from './core.mjs';
+import { registerBoundTool } from '../../core/permissions.mjs';
 
 const definition = {
   name: 'we_search', label: '联网查证',

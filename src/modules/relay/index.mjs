@@ -1,4 +1,6 @@
-import { channel, identify, names, route, sendText } from './core.mjs';
+import { channel, names } from '../../core/config.mjs';
+import { identify, route } from '../../core/identity.mjs';
+import { sendText } from '../../core/weixin.mjs';
 
 const relayPrefix = /^(?:请\s*)?(?:帮我\s*)?(?:(?:转告|告诉|转达给?|传话给|带话给)\s*([^，,：:\s]+)|(?:跟|和|对)\s*([^，,：:\s]+?)\s*说)(?=[，,：:\s]|$)/u;
 
