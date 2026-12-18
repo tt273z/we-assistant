@@ -36,13 +36,19 @@ npm run verify -- local.tar.gz
 
 ## GitHub 和 Jenkins
 
-从 `master` 切 `feature/*`、`fix/*`、`refactor/*` 或 `hotfix/*`，推送后在自己的分支跑检查、测试、构建和归档，再通过 PR 合并回 `master`。历史 `develop` 分支不参与。产物名中的 `/` 转为 `-`，带提交 SHA 和单独的 SHA-256 文件。
+从 `master` 切 `feature/*`、`fix/*`、`refactor/*` 或 `hotfix/*`，推送后在分支任务中手动构建。`master` 的 push 事件通过 Webhook 触发构建，历史 `develop` 分支不参与。分支根目录必须有 `Jenkinsfile`。
 
-Jenkins 使用 **Multibranch Pipeline → Git**，只配置可信仓库的 HTTPS 地址，分支过滤为 `master feature/* fix/* refactor/* hotfix/*`，不发现 fork 和 PR。流水线从仓库读取 `Jenkinsfile`，使用 Apple Silicon Homebrew 的 Node 24。公共仓库拉取无需凭证。只扫描受信任引用，不能依赖 Jenkinsfile 内的校验防止恶意脚本。CI 不绑定生产密钥，也不会发布。生产发布应放在独立、受保护的任务中，仅接收人工确认过的 `master` 构建，不执行来自功能分支的部署脚本。
+Jenkins 使用 **Multibranch Pipeline → GitHub**，只发现可信仓库的上述分支，不发现 fork 和 PR。自动构建分支正则为 `^master$`，抑制索引触发、保留 Webhook，关闭定时扫描。使用 Apple Silicon Homebrew 的 Node 24。CI 不绑定生产密钥，不执行生产发布脚本。
 
-## 服务端发布（Linux，独立于 CI）
+`Checkout → Test → Build → Deploy → Health Check` 使用同一份归档。`Build` 用临时数据库和模拟微信验证包内功能，再归档压缩包和 SHA-256。后两步释放构建节点，调用受保护的 `/production/stage-artifact`，由它通过 Copy Artifact 获取本次上游构建的文件，校验分支、触发来源、提交和摘要。生产密钥只绑定到该任务；分支代码必须可信，文件夹凭据不能隔离同一操作系统账号下的进程。
+
+- **正式发布**：`master` 的 Webhook 或所有者在可信分支点击 **Build Now**。`release` 上传并激活，VPS 在发布锁内完成备份、切换、就绪检查及失败回滚。`live` 复核当前插件的版本摘要、服务状态和 `/readyz`。这一步若因断网失败，应先查看服务端实际状态，不能据此推断已回滚。
+- **只做预检**：Replay 使用 `preflight` 和 `health`。前者上传并走相同的校验和规则生成，不停服；后者检查候选包摘要和现役服务，不代表新版本已上线。生产任务必须拒绝 Replay、分支扫描、其他仓库和无上游请求的激活。
+- 任意 `master` push 都可能触发发布，若只允许 PR 合并，请在 GitHub 保护主分支。功能分支手动发布会使线上版本暂时不同于 `master`。
+
+## 正式切换（Linux，受信任的服务端安装）
 
 1. 管理员预装审核过的 `scripts/*.sh` 和同级 `deploy/files.txt` 至受保护目录，如 `/usr/local/lib/we-assistant/{scripts,deploy}`。准备已有插件目录 `/opt/weixin-reminders/` 与其中的私有 `settings.local.json`。将每位用户的昵称说明（不含公共规则）存放到 `/etc/openclaw/we-assistant/names-tt.md` 和 `names-partner.md`。首次接管前核对两个工作区 `AGENTS.md` 和 `SOUL.md` 的人工修改，脚本会根据模板和私有说明重新生成这两个文件。
-2. 仅上传审核过的 `we-assistant-master-<12位提交>.tar.gz`。由受信任的服务器端管理员以绝对路径和独立核对的 SHA-256 执行 `bash scripts/deploy.sh /path/to/archive SHA256`。文件名与校验值不能替代真实的分支授权。脚本不应被授予任意路径的免密 sudo。
+2. `bash scripts/deploy.sh --validate SHA256` 校验固定候选文件 `/var/lib/jenkins-deploy/we-assistant.tar.gz` 并比对两套规则。`--prepare` 额外建立备份。`--activate` 重新校验、检查提醒、备份并切换服务。仅允许受限接收器调用服务器预装的固定入口，禁止给分支任务管理员密钥、任意命令或自由指定上传路径。运维脚本不打入插件包，脚本变更需管理员单独安装。
 3. 脚本串行发布，仅接收白名单中的普通文件。若已有提醒正在发送或四分钟内即将触发则停止。`/var/backups/we-assistant` 保存旧代码、两套规则和数据库一致性快照，含隐私数据，需限制权限并管理保留期。服务停止期间切换插件，检查 `/readyz`、本次启动的调度器及两个微信连接。
-4. 激活失败时自动恢复旧代码与规则。人工回滚执行 `bash scripts/rollback.sh <发布日志中的 Previous version>`。不自动恢复数据库或配置，以免丢失发布后的新数据。若迁移不兼容，需要另行审核数据库恢复方案。不要覆盖 `.openclaw` 或将个人配置打入 `dist/`。
+4. 激活失败时自动恢复旧代码与规则。用 `bash scripts/rollback.sh --check VERSION` 检查快照能否展开，不重启服务；人工恢复才执行 `bash scripts/rollback.sh --restore VERSION`。`VERSION` 使用实际激活日志中的 `Previous version`。不自动恢复数据库或配置，以免丢失发布后的新数据。若迁移不兼容，需要另行审核数据库恢复方案。不要覆盖 `.openclaw` 或将个人配置打入 `dist/`。

@@ -1,22 +1,32 @@
 #!/bin/bash
 set -euo pipefail
-archive=${1:?Expected absolute path to a master tar.gz}
+mode=${1:?Expected --validate, --prepare or --activate}
 digest=${2:?Expected SHA-256 from the approved build}
-[[ "$archive" =~ ^/[^[:cntrl:]]*/we-assistant-master-[0-9a-f]{12}\.tar\.gz$ && "$digest" =~ ^[0-9a-f]{64}$ ]]
+[[ $# == 2 && ( "$mode" == --validate || "$mode" == --prepare || "$mode" == --activate ) && "$digest" =~ ^[0-9a-f]{64}$ ]]
 source "$(dirname "$0")/release-lib.sh"
-install -m600 "$archive" "$stage/release.tar.gz"
-printf '%s  %s\n' "$digest" "$stage/release.tar.gz" | sha256sum --check -
-python3 - "$stage" "$scripts/../deploy/files.txt" <<'PY'
-import pathlib, sys, tarfile
+python3 -I - "$stage" "$scripts/../deploy/files.txt" "$digest" <<'PY'
+import gzip, hashlib, io, os, pathlib, stat, sys, tarfile
 stage = pathlib.Path(sys.argv[1])
 root = stage / 'plugin'
 allowed = set(pathlib.Path(sys.argv[2]).read_text().splitlines())
-with tarfile.open(stage / 'release.tar.gz', 'r:gz') as package:
+archive = '/var/lib/jenkins-deploy/we-assistant.tar.gz'
+with os.fdopen(os.open(archive, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as source:
+    if not stat.S_ISREG(os.fstat(source.fileno()).st_mode):
+        sys.exit('Expected regular candidate file')
+    data = source.read(4 * 1024 * 1024 + 1)
+if len(data) > 4 * 1024 * 1024 or hashlib.sha256(data).hexdigest() != sys.argv[3]:
+    sys.exit('Candidate size or SHA-256 mismatch')
+with gzip.GzipFile(fileobj=io.BytesIO(data)) as compressed:
+    content = compressed.read(16 * 1024 * 1024 + 1)
+if len(content) > 16 * 1024 * 1024:
+    sys.exit('Candidate expands beyond limit')
+with tarfile.open(fileobj=io.BytesIO(content), mode='r:') as package:
     for member in package:
         if member.isdir():
             continue
         name = member.name.removeprefix('./')
-        if not member.isfile() or name not in allowed or member.size > 2_000_000:
+        if (member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or member.issparse()
+                or name not in allowed or not 0 < member.size <= 2_000_000):
             sys.exit('Unexpected archive entry')
         allowed.remove(name)
         target = root / name
@@ -25,9 +35,26 @@ with tarfile.open(stage / 'release.tar.gz', 'r:gz') as package:
 if allowed:
     sys.exit('Incomplete release')
 PY
+printf '%s\n' "$digest" > "$stage/plugin/.release-sha256"
 chmod -R u=rwX,go=rX "$stage/plugin"
+templates="$stage/plugin/prompts"
 for agent in tt partner; do
-    cat "$stage/plugin/prompts/"{reminder,relay,search,memory}.md "$private/names-$agent.md" > "$stage/$agent-AGENTS.md"
-    cp "$stage/plugin/prompts/common.md" "$stage/$agent-SOUL.md"
+    [[ -s "$private/names-$agent.md" && ! -L "$private/names-$agent.md" ]]
+    {
+        cat "$templates/reminder.md"
+        printf '\n'
+        cat "$templates/relay.md" "$templates/search.md"
+        printf '\n'
+        cat "$templates/memory.md" "$private/names-$agent.md"
+    } > "$stage/$agent-AGENTS.md"
+    cp "$templates/common.md" "$stage/$agent-SOUL.md"
 done
+echo "Verified candidate: $digest"
+if [[ "$mode" != --activate ]]; then
+    compare_rules
+    if [[ "$mode" == --prepare ]]; then backup_current; fi
+    echo 'Prepared only. No activation.'
+    exit 0
+fi
 activate
+echo "Activated and verified: $digest"

@@ -1,47 +1,42 @@
-pipeline {
-    agent any
-    options {
-        skipDefaultCheckout(true)
-        disableConcurrentBuilds()
-        timeout(time: 10, unit: 'MINUTES')
-        buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '8'))
-    }
-    environment {
-        PATH = "/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-        COPYFILE_DISABLE = '1'
-    }
-    stages {
-        stage('Checkout') {
-            steps {
+properties([
+    disableConcurrentBuilds(),
+    buildDiscarder(logRotator(numToKeepStr: '20', artifactNumToKeepStr: '8')),
+    copyArtifactPermission('/production/stage-artifact')
+])
+
+def replay = currentBuild.getBuildCauses('org.jenkinsci.plugins.workflow.cps.replay.ReplayCause').size() > 0
+timeout(time: 20, unit: 'MINUTES') {
+    node('built-in') {
+        withEnv(['PATH=/opt/homebrew/opt/node@24/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin', 'COPYFILE_DISABLE=1']) {
+            stage('Checkout') {
                 deleteDir()
-                script {
-                    def revision = checkout scm
-                    def branch = env.BRANCH_NAME ?: revision.GIT_BRANCH.replaceFirst('^origin/', '')
-                    if (env.CHANGE_ID || !(branch ==~ /master|(?:feature|fix|refactor|hotfix)\/[a-zA-Z0-9._-]+/)) {
-                        error('Unsupported branch or pull request build')
-                    }
-                    env.PACKAGE = "we-assistant-${branch.replace('/', '-')}-${revision.GIT_COMMIT.take(12)}.tar.gz"
+                def revision = checkout scm
+                def branch = env.BRANCH_NAME ?: revision.GIT_BRANCH.replaceFirst('^origin/', '')
+                if (env.CHANGE_ID || !(branch ==~ /master|(?:feature|fix|refactor|hotfix)\/[a-zA-Z0-9._-]+/)) {
+                    error('Unsupported branch or pull request build')
                 }
+                env.PACKAGE = "we-assistant-${branch.replace('/', '-')}-${revision.GIT_COMMIT.take(12)}.tar.gz"
+                env.RELEASE_COMMIT = revision.GIT_COMMIT
+                currentBuild.description = "${replay ? 'Preflight' : 'Production'} · ${branch} · ${revision.GIT_COMMIT.take(12)}"
                 sh 'git log -1 --oneline && node --version'
             }
-        }
-        stage('Check') {
-            steps { sh 'npm run check' }
-        }
-        stage('Test') {
-            steps { sh 'npm test' }
-        }
-        stage('Build and package') {
-            steps { sh 'npm run build && tar -czf "$PACKAGE" -C dist .' }
-        }
-        stage('Verify plugin and isolation') {
-            steps { sh 'npm run verify -- "$PACKAGE"' }
-        }
-        stage('Archive') {
-            steps {
+            stage('Test') {
+                sh 'npm run check'
+                sh 'npm test'
+            }
+            stage('Build') {
+                sh 'npm run build && tar -czf "$PACKAGE" -C dist .'
+                sh 'npm run verify -- "$PACKAGE"'
                 sh 'shasum -a 256 "$PACKAGE" > "$PACKAGE.sha256"'
-                archiveArtifacts artifacts: 'we-assistant-*.tar.gz,we-assistant-*.tar.gz.sha256', fingerprint: true
+                archiveArtifacts artifacts: "${env.PACKAGE},${env.PACKAGE}.sha256", fingerprint: true
             }
         }
+    }
+    stage('Deploy') {
+        echo(replay ? 'Replay: validate only, never activate.' : 'Publish this exact build with automatic rollback.')
+        build job: '/production/stage-artifact', parameters: [string(name: 'ACTION', value: replay ? 'preflight' : 'release')]
+    }
+    stage('Health Check') {
+        build job: '/production/stage-artifact', parameters: [string(name: 'ACTION', value: replay ? 'health' : 'live')]
     }
 }
