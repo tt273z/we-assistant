@@ -1,0 +1,9 @@
+{
+  "id": "weixin-reminders",
+  "name": "we-assistant",
+  "description": "Schedule reminders and relay explicit text between two bound Weixin accounts.",
+  "activation": { "onStartup": true },
+  "contracts": { "tools": ["weixin_reminder"] },
+  "toolMetadata": { "weixin_reminder": { "optional": true } },
+  "configSchema": { "type": "object", "additionalProperties": false }
+}

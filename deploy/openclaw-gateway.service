@@ -1,0 +1,36 @@
+[Unit]
+Description=OpenClaw private Weixin gateway
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Service]
+Type=simple
+User=openclaw
+Group=openclaw
+WorkingDirectory=/home/openclaw
+Environment=HOME=/home/openclaw
+Environment=PATH=/home/openclaw/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=TZ=Asia/Shanghai
+Environment=npm_config_cache=/home/openclaw/.cache/npm
+Environment=NODE_OPTIONS=--max-old-space-size=1280
+EnvironmentFile=-/etc/openclaw/gateway.env
+ExecStart=/home/openclaw/.local/bin/openclaw gateway run --bind loopback --port 18789
+Restart=always
+RestartSec=8
+TimeoutStopSec=60
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/openclaw/.openclaw /home/openclaw/.cache
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

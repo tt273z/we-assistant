@@ -1,0 +1,4 @@
+{
+  "tt": { "label": "甲", "reminder": "甲提醒", "relay": "甲说", "aliases": ["甲"] },
+  "partner": { "label": "乙", "reminder": "乙提醒", "relay": "乙说", "aliases": ["乙"] }
+}

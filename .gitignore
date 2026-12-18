@@ -1,0 +1,8 @@
+.DS_Store
+.env*
+!.env.example
+*.sqlite*
+*.local.json
+names-*.md
+node_modules/
+dist/
