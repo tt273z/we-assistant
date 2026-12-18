@@ -1,5 +1,7 @@
 #!/bin/bash
 set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin
+command -v runuser >/dev/null || { echo 'Missing health check dependency: runuser' >&2; exit 1; }
 service=openclaw-gateway.service
 cd /home/openclaw
 ready() {
