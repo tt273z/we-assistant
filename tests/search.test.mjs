@@ -1,7 +1,27 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import './fixtures.mjs';
-const { searchResult } = await import('../src/modules/search/index.mjs');
+import { fixture } from './fixtures.mjs';
+const { registerSearch, searchResult } = await import('../src/modules/search/index.mjs');
+
+function setup(test, fetch) {
+  const { config, context } = fixture(test);
+  process.env.OPENCLAW_RELAY_KEY = 'test-only';
+  test.after(() => { process.env.OPENCLAW_RELAY_KEY = ''; });
+  const requests = test.mock.method(globalThis, 'fetch', fetch);
+  let factory;
+  registerSearch({ config, registerTool(create) { factory = create; } });
+  function search(agent, runId, query, signal) {
+    return factory({ ...context(agent), runId }).execute('call', { query }, signal);
+  }
+  return { search, requests };
+}
+
+function success() {
+  return Response.json({ status: 'completed', output: [
+    { type: 'web_search_call', status: 'completed', action: { sources: [{ url: 'https://example.org' }] } },
+    { type: 'message', content: [{ type: 'output_text', text: 'Answer' }] }
+  ] });
+}
 
 test('requires a completed search and at least one safe citation', () => {
   const response = { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: 'Answer' }] }] };
@@ -11,4 +31,45 @@ test('requires a completed search and at least one safe citation', () => {
   assert.throws(() => searchResult(response));
   sources.push({ url: 'https://example.org' }, { url: 'https://example.org/' });
   assert.deepEqual(searchResult(response).sources, [{ url: 'https://example.org/', title: 'example.org' }]);
+});
+
+test('parallel or repeated calls share one lookup per owner and run, not across turns', async test => {
+  const { search, requests } = setup(test, success);
+  const first = search('tt', 'turn-1', '北京天气');
+  await assert.rejects(search('tt', 'turn-1', '上海天气'), /不再重试/);
+  assert.equal((await first).details.answer, 'Answer');
+  await assert.rejects(search('tt', 'turn-1', '北京天气'), /不再重试/);
+  assert.equal(requests.mock.callCount(), 1);
+  const body = JSON.parse(requests.mock.calls[0].arguments[1].body);
+  assert.equal(body.max_output_tokens, 900);
+  assert.equal(body.tool_choice, 'required');
+  await search('partner', 'turn-1', '上海天气');
+  await search('tt', 'turn-2', '上海天气');
+  assert.equal(requests.mock.callCount(), 3);
+});
+
+test('deadline includes the response body and a timeout cannot trigger another lookup', async test => {
+  const timer = new AbortController();
+  const deadline = test.mock.method(AbortSignal, 'timeout', () => timer.signal);
+  const { search, requests } = setup(test, (_url, { signal }) => ({
+    ok: true,
+    async json() {
+      timer.abort();
+      signal.throwIfAborted();
+    }
+  }));
+  await assert.rejects(search('tt', 'slow', '天气', new AbortController().signal), /超时/);
+  assert.equal(deadline.mock.calls[0].arguments[0], 35_000);
+  await assert.rejects(search('tt', 'slow', '换关键词'), /不再重试/);
+  assert.equal(requests.mock.callCount(), 1);
+});
+
+test('validation and pre-cancellation do not consume a lookup; upstream failures do', async test => {
+  const { search, requests } = setup(test, () => new Response(null, { status: 503 }));
+  await assert.rejects(search('tt', 'same', 'Bearer secret'), /凭证/);
+  await assert.rejects(search('tt', 'same', '天气', AbortSignal.abort()), { name: 'AbortError' });
+  assert.equal(requests.mock.callCount(), 0);
+  await assert.rejects(search('tt', 'same', '天气'), /HTTP 503/);
+  await assert.rejects(search('tt', 'same', '天气'), /不再重试/);
+  assert.equal(requests.mock.callCount(), 1);
 });

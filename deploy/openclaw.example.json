@@ -6,7 +6,7 @@
     "load": { "paths": ["/opt/weixin-reminders"] },
     "entries": { "weixin-reminders": { "enabled": true }, "openclaw-weixin": { "enabled": true } }
   },
-  "channels": { "openclaw-weixin": { "enabled": true } },
+  "channels": { "openclaw-weixin": { "enabled": true, "dmHistoryLimit": 8 } },
   "models": { "providers": { "relay": {
     "api": "openai-responses", "baseUrl": "https://relay.example.com/v1",
     "apiKey": { "source": "env", "provider": "default", "id": "OPENCLAW_RELAY_KEY" },

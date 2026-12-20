@@ -34,6 +34,21 @@ npm run verify -- local.tar.gz
 - 状态目录默认 `~/.openclaw`，可用 `OPENCLAW_STATE_DIR` 指定。`weixin-reminders.sqlite` 放在发布目录之外。首次打开时在事务中记录 `we_assistant_migrations`，识别旧表已有的 sender 列。新迁移按三位前缀递增，加入 `deploy/files.txt`，不可重写既有迁移。只自动应用向后兼容的变更。
 - `private` 仅本人可读写；`shared` 双方可读写；`preference` 本人写、双方读。重绑会改变记忆命名空间，迁移前先核实身份。模型按规则判断何时存取，不能保证每句话都被记住。删除记忆不删除旧会话和备份。该隔离不限制服务器管理员。
 
+## 微信回复延迟
+
+插件和网关配置分开发布。插件将 `we_search` 的一次请求（含读取正文）限制在 35 秒内，输出上限为 900 tokens。网关提供 `runId` 时，同一用户同一轮最多发起一次搜索，包括并行调用和超时后的重试。防重记录只在进程内保留一小时，不保存查询词。没有 `runId` 的独立工具调用只受单次超时限制。35 秒不包括主模型判断、生成回答和微信投递。
+
+已有网关使用 `deploy/openclaw.latency.patch.json` 增量合并，只调整微信私聊历史窗口，不修改思考等级。以网关用户在相同环境下先记录原有窗口设置，确认预检通过后再执行第二条命令。Jenkins 插件包不会应用此补丁。
+
+```sh
+openclaw config patch --file deploy/openclaw.latency.patch.json --dry-run --json
+openclaw config patch --file deploy/openclaw.latency.patch.json
+```
+
+- `channels.openclaw-weixin.dmHistoryLimit: 8`：OpenClaw 2026.12.12 内嵌运行时按批次保留最近 8–12 轮。仅限制发送给模型的历史，不删除会话或 SQLite 记忆，不额外调用模型生成摘要。更早的未保存细节可能需要用户补充。
+- 上线后分别核对两个账号的普通聊天、连续追问、记忆权限、提醒和查证，比较微信消息创建至发送成功的时间、输入 tokens 和每轮搜索次数。
+- 回滚时恢复原有窗口设置。若原来未设置，使用 `openclaw config unset channels.openclaw-weixin.dmHistoryLimit`。插件回滚不会撤销网关配置。
+
 ## GitHub 和 Jenkins
 
 从 `master` 切 `feature/*`、`fix/*`、`refactor/*` 或 `hotfix/*`，推送后在分支任务中手动构建。`master` 的 push 事件通过 Webhook 触发构建，历史 `develop` 分支不参与。分支根目录必须有 `Jenkinsfile`。
