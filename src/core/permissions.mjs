@@ -19,7 +19,7 @@ export function registerBoundTool(api, definition, run) {
       const target = identify(config, context);
       if (!target) throw new Error('仅支持已绑定的本人微信私聊。');
       context.assertInvocationCurrent?.();
-      const details = await run({ api, config, target, params, signal });
+      const details = await run({ api, config, target, params, signal, runId: context.runId });
       return { content: [{ type: 'text', text: JSON.stringify(details) }], details };
     }
   }), { name: definition.name, optional: true });
