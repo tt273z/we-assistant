@@ -54,7 +54,7 @@ function completedMovie(text, partner) {
   if (key.normalize('NFKC').length <= 100) return key;
 }
 
-export function createAssistant({ accounts, routes, relay, path, respond, notify, report = () => {} }) {
+export function createAssistant({ accounts, routes, relay, store, respond, notify, report = () => {} }) {
   const targets = new Map();
   for (const account of accounts) {
     const target = routes.get(account.agent);
@@ -66,6 +66,7 @@ export function createAssistant({ accounts, routes, relay, path, respond, notify
   return async ({ accountId, input, signal, reserveTurn, turnId = randomUUID() }) => {
     const target = targets.get(accountId);
     if (!target) throw new Error('Unknown account');
+    const turnDeadline = Date.now() + 85_000;
     const command = relayCommand(input.at(-1).content, target);
     if (command?.error) return command.error;
     if (command) {
@@ -75,18 +76,18 @@ export function createAssistant({ accounts, routes, relay, path, respond, notify
       return sent ? command.success : command.failure;
     }
 
-    const receipt = watchlistCommand(input.at(-1).content, path, target, reserveTurn);
+    const receipt = watchlistCommand(input.at(-1).content, store, target, reserveTurn);
     if (receipt) {
       report({ event: 'watchlist', turnId });
       return receipt;
     }
     const title = completedMovie(input.at(-1).content, target.partner);
     if (title) {
-      const match = memory(path, target, { action: 'list', scope: 'shared', category: '电影', key: title });
+      const match = memory(store, target, { action: 'list', scope: 'shared', category: '电影', key: title });
       if (match.items.length === 1) {
         if (match.items[0].status === 'completed') return `《${title}》已在共同片单中标为已看。`;
         reserveTurn();
-        memory(path, target, { action: 'complete', scope: 'shared', id: match.items[0].id });
+        memory(store, target, { action: 'complete', scope: 'shared', id: match.items[0].id });
         report({ event: 'movie_completed' });
         return `已将《${title}》标记为已看。`;
       }
@@ -102,13 +103,15 @@ export function createAssistant({ accounts, routes, relay, path, respond, notify
     for (let round = 0; round < 5; round++) {
       const start = performance.now();
       const finalOnly = finish || round === 4;
+      const remaining = turnDeadline - Date.now();
+      if (remaining <= 1_000) throw new Error('Turn deadline exceeded');
       let response;
       try {
         response = await respond({ model: 'gpt-6.3-astra', store: false, stream: false,
           reasoning: { effort: 'medium' }, include: ['reasoning.encrypted_content'], instructions: target.instructions,
           prompt_cache_key: target.cacheKey, input: [...messages], tools, parallel_tool_calls: false,
           tool_choice: finalOnly ? 'none' : 'auto' },
-          AbortSignal.any([signal, AbortSignal.timeout(45_000)]));
+          AbortSignal.any([signal, AbortSignal.timeout(Math.min(45_000, remaining))]));
         if (response.status !== 'completed' || !Array.isArray(response.output)) throw new Error('Incomplete response');
       } catch (error) {
         report({ event: 'model_failed', turnId, round, status: error.status, elapsedMs: Math.round(performance.now() - start) });
@@ -123,6 +126,7 @@ export function createAssistant({ accounts, routes, relay, path, respond, notify
       reserveTurn();
       if (!calls.length) return answerText(response);
       if (finalOnly || calls.length !== 1 || !calls[0].call_id) throw new Error('Invalid tool sequence');
+      if (turnDeadline - Date.now() < 3_000) throw new Error('Turn deadline exceeded');
       const [call] = calls;
       messages.push(...response.output.filter(item => item.type !== 'reasoning' || item.encrypted_content));
       let output;
@@ -143,9 +147,9 @@ export function createAssistant({ accounts, routes, relay, path, respond, notify
             finish = true;
             result = await search({ ...relay, params, signal, target, runId: turnId }, searches);
           } else if (call.name === 'we_memory' && isSimpleMovieAdd(params)) {
-            result = addSharedMovie(path, target, params.key);
+            result = addSharedMovie(store, target, params.key);
           } else {
-            result = call.name === 'we_memory' ? await useMemory(path, target, params, notify) : manage(path, target, params);
+            result = call.name === 'we_memory' ? await useMemory(store, target, params, notify) : manage(store, target, params);
           }
           if (!readOnly) reads.clear();
           if (round === 0 && readOnly) lookup = lookupEvidence(call.name, params, result);

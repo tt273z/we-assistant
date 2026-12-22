@@ -34,10 +34,13 @@ timeout(time: 20, unit: 'MINUTES') {
         }
     }
     stage('Deploy') {
-        echo(replay ? 'Replay: validate only, never activate.' : 'Publish this exact build with automatic rollback.')
-        build job: '/production/stage-artifact', parameters: [string(name: 'ACTION', value: replay ? 'preflight' : 'release')]
+        def production = !replay && branch == 'master'
+        if (!production) echo(replay ? 'Replay: validate only, never activate.' : 'Non-master branch: preflight only, never activate.')
+        else echo('Publish this exact master build with automatic rollback.')
+        build job: '/production/stage-artifact', parameters: [string(name: 'ACTION', value: production ? 'release' : 'preflight')]
     }
     stage('Health Check') {
-        build job: '/production/stage-artifact', parameters: [string(name: 'ACTION', value: replay ? 'health' : 'live')]
+        def production = !replay && branch == 'master'
+        build job: '/production/stage-artifact', parameters: [string(name: 'ACTION', value: production ? 'live' : 'health')]
     }
 }

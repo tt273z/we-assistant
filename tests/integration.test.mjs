@@ -349,3 +349,14 @@ test('V3 HTTPS only, trusted login redirects, expired account fails closed', asy
   assert.equal(fetch.mock.callCount(), 3);
   assert.ok(fetch.mock.calls.every(call => call.arguments[1].redirect === 'error'));
 });
+
+test('V3 rejects oversized upstream responses before parsing', async test => {
+  test.mock.method(globalThis, 'fetch', async () => new Response('x'.repeat(2 * 1024 * 1024 + 1)));
+  const respond = createResponses('https://relay.example.com/v1', 'test-key');
+  await assert.rejects(respond({}), /too large/);
+  test.mock.method(globalThis, 'fetch', async () => new Response('{"ret":0}', {
+    headers: { 'content-length': String(3 * 1024 * 1024) }
+  }));
+  const request = createWeixin({ token: 'test-token', baseUrl: 'https://ilinkai.weixin.qq.com' });
+  await assert.rejects(request('getupdates', {}), /too large/);
+});

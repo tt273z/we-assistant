@@ -23,13 +23,49 @@ function postHeaders() {
   return { ...appHeaders, 'Content-Type': 'application/json', AuthorizationType: 'ilink_bot_token', 'X-WECHAT-UIN': uin };
 }
 
+export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+export async function readLimited(response, limit = MAX_RESPONSE_BYTES) {
+  const declared = Number(response.headers?.get?.('content-length'));
+  if (Number.isFinite(declared) && declared > limit) {
+    await response.body?.cancel?.();
+    throw Object.assign(new Error('Upstream response too large'), { code: 'TOO_LARGE' });
+  }
+  if (!response.body?.getReader) {
+    if (typeof response.text === 'function') {
+      const raw = await response.text();
+      if (Buffer.byteLength(raw, 'utf8') > limit) throw Object.assign(new Error('Upstream response too large'), { code: 'TOO_LARGE' });
+      return raw;
+    }
+    return JSON.stringify(await response.json());
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > limit) {
+        await reader.cancel().catch(() => {});
+        throw Object.assign(new Error('Upstream response too large'), { code: 'TOO_LARGE' });
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+  return Buffer.concat(chunks, total).toString('utf8');
+}
+
 async function request(url, options) {
   const response = await fetch(url, { ...options, redirect: 'error' });
   if (!response.ok) {
     await response.body?.cancel();
     throw Object.assign(new Error('Upstream HTTP error'), { status: response.status });
   }
-  const raw = await response.text();
+  const raw = await readLimited(response);
   if (!raw && url.endsWith('/sendtyping')) return {};
   return parseUpdates(raw);
 }

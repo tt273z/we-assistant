@@ -174,3 +174,19 @@ test('V3 limits model input to four completed turns and excludes adapter metadat
   assert.equal(body.input.at(-1).content, 'hello7');
   assert.doesNotMatch(JSON.stringify(body), /context-|account-|hello2/);
 });
+
+test('V3 reports activity while a batch is being handled', async () => {
+  let beats = 0;
+  let messages = 0;
+  const runtime = openRuntime({ path: ':memory:', onTurn: async () => 'ok', accounts: [{
+    peer: 'one', accountId: 'a', heartbeat: () => beats++,
+    async request(method) {
+      if (method === 'getupdates') return { ret: 0, msgs: [incoming('one', String(++messages), 'hi')] };
+      return { ret: 0 };
+    }
+  }] });
+  try {
+    assert.deepEqual(await runtime.clients.get('a').poll(), ['sent']);
+    assert.ok(beats >= 2);
+  } finally { runtime.close(); }
+});

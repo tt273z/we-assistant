@@ -71,3 +71,18 @@ test('validation and pre-cancellation do not consume a lookup; upstream failures
   await assert.rejects(search('tt', 'same', '天气'), /不再重试/);
   assert.equal(requests.mock.callCount(), 1);
 });
+
+test('search rejects queries with credentials or personal identifiers', async test => {
+  const { search, requests } = setup(test, success);
+  for (const query of ['我的邮箱 a@b.com', '手机13800138000', '身份证110101199001011234', '卡号 6222021234567890123', 'x'.repeat(401)]) {
+    await assert.rejects(search('tt', 'private', query), /凭证或隐私/);
+  }
+  assert.equal(requests.mock.callCount(), 0);
+});
+
+test('search rejects oversized upstream responses', async test => {
+  const { search } = setup(test, () => Response.json({ status: 'completed', output: [
+    { type: 'web_search_call', status: 'completed', action: { sources: [{ url: 'https://example.org' }] } },
+    { type: 'message', content: [{ type: 'output_text', text: 'x'.repeat(2 * 1024 * 1024 + 1) }] }] }));
+  await assert.rejects(search('tt', 'big', '天气'), /过大/);
+});

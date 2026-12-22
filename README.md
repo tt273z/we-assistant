@@ -35,7 +35,7 @@ npm run verify -- we-assistant-local.tar.gz
 
 ## Jenkins 发布
 
-从 `master` 创建 `feature/*`、`fix/*`、`refactor/*` 或 `hotfix/*`，经 PR 合并。Jenkins Multibranch 的 `master` Webhook 运行 `Checkout → Test → Build V3 → Deploy → Health Check`。分支 Build Now 仅限可信所有者，可能直接激活生产；Replay 仅做 `preflight` 和 `health`。不要对不可信分支开放构建权限。
+从 `master` 创建 `feature/*`、`fix/*`、`refactor/*` 或 `hotfix/*`，经 PR 合并。Jenkins Multibranch 的 `master` Webhook 运行 `Checkout → Test → Build V3 → Deploy → Health Check`；只有 `master` 会执行 `release`，其他允许分支和 Replay 仅做 `preflight` 和 `health`。不要对不可信分支开放构建权限。
 
 唯一产物 `we-assistant-<branch>-<short-sha>.tar.gz` 与 `.sha256` 使用同一构建号。受保护的 `production/stage-artifact` 检查来源、分支和远端 SHA，按摘要上传。VPS 的受限接收器和管理员发布入口独立校验文件白名单、压缩包大小和摘要。SSH 密钥只能绑定到受保护的任务。`live` 比对 `/opt/we-assistant-v3/.release-sha256` 和当前就绪状态。若 Jenkins 网络失败，先比对实际摘要和发布日志再决定是否重试。
 

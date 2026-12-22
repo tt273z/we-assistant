@@ -1,6 +1,7 @@
 from contextlib import closing
 import hashlib
 import io
+import json
 from pathlib import Path
 import sqlite3
 import sys
@@ -105,6 +106,36 @@ class ReleaseTests(unittest.TestCase):
             self.assertTrue((previous / 'sessions.sqlite').is_file())
             release.release('--restore', previous.name)
             self.assertEqual((self.live / 'src/main.mjs').read_text(), 'previous')
+
+    def test_healthy_accepts_configured_account_count(self):
+        payloads = [{'ready': True, 'running': 1, 'expected': 1}, {'ready': True, 'running': 1, 'expected': 2},
+                    {'ready': True, 'running': 0, 'expected': 0}]
+
+        class Response:
+            status = 200
+
+            def read(self, _limit):
+                return json.dumps(payloads[0]).encode()
+
+        class Client:
+            def __init__(self, *_args, **_kwargs):
+                pass
+
+            def request(self, *_args):
+                pass
+
+            def getresponse(self):
+                return Response()
+
+            def close(self):
+                pass
+
+        result = type('Result', (), {'returncode': 0})()
+        for payload, expected in zip(payloads, [True, False, False]):
+            Response.read = lambda self, _limit, data=payload: json.dumps(data).encode()
+            with patch.object(release.subprocess, 'run', return_value=result), \
+                    patch.object(release.http.client, 'HTTPConnection', Client):
+                self.assertIs(release.healthy(), expected)
 
 
 if __name__ == '__main__':

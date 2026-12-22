@@ -76,7 +76,9 @@ def healthy():
         client.request('GET', '/readyz')
         response = client.getresponse()
         status = json.loads(response.read(65536))
-        return response.status == 200 and status.get('ready') is True and status.get('running') == status.get('expected') == 2
+        expected = status.get('expected')
+        return (response.status == 200 and status.get('ready') is True
+                and isinstance(expected, int) and expected >= 1 and status.get('running') == expected)
     except (OSError, ValueError, http.client.HTTPException):
         return False
     finally:

@@ -30,6 +30,13 @@ ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes
 CapabilityBoundingSet=
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ProtectClock=yes
+LockPersonality=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+RemoveIPC=yes
 
 [Install]
 WantedBy=multi-user.target

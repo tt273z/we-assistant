@@ -81,7 +81,7 @@ export function openRuntime({ path, accounts, onTurn, report = () => {} }) {
   const seed = database.prepare('INSERT OR IGNORE INTO sessions(owner, cursor, token) VALUES (?, ?, ?)');
   database.exec("UPDATE turns SET state = 'uncertain' WHERE state = 'sending'");
 
-  function bind({ accountId, peer, request, typing, initialCursor = '', initialToken = null }) {
+  function bind({ accountId, peer, request, typing, heartbeat, initialCursor = '', initialToken = null }) {
     const owner = JSON.stringify([accountId, peer]);
     seed.run(owner, initialCursor, initialToken);
     let busy = false;
@@ -95,6 +95,7 @@ export function openRuntime({ path, accounts, onTurn, report = () => {} }) {
     }
 
     async function handle(message) {
+      heartbeat?.();
       const text = incomingText(message, peer);
       if (!text) return 'ignored';
       const prior = known.get(owner, message.message_id);
@@ -158,6 +159,7 @@ export function openRuntime({ path, accounts, onTurn, report = () => {} }) {
         const response = await request('getupdates', {
           get_updates_buf: session.get(owner)?.cursor ?? ''
         }, signal ? AbortSignal.any([signal, timeout]) : timeout);
+        heartbeat?.();
         if (response?.ret != null || response?.errcode != null || !response?.get_updates_buf) checkWechat(response);
         if (Number.isInteger(response.longpolling_timeout_ms)) {
           pollTimeout = Math.min(60_000, Math.max(5000, response.longpolling_timeout_ms));
