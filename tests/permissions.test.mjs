@@ -1,14 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from './fixtures.mjs';
-const { identify } = await import('../src/core/identity.mjs');
+import { routing } from '../src/core/identity.mjs';
+import { createHash } from 'node:crypto';
 const { memory } = await import('../src/modules/memory/repository.mjs');
 
-test('reject unbound, delegated and mismatched callers', test => {
-  const { config, context } = fixture(test);
-  for (const patch of [{ agentId: 'main' }, { requesterSenderId: 'other' }, { backgroundRun: {} },
-    { sessionKey: context('partner').sessionKey }, { agentAccountId: 'other' }, { messageChannel: 'webchat' }]) {
-    assert.equal(identify(config, { ...context('tt'), ...patch }), undefined);
+test('V3 preserves existing owner keys and rejects unbound or ambiguous identities', test => {
+  const { accounts, first } = fixture(test);
+  assert.equal(first.owner, createHash('sha256').update('["tt","account-a","user-a"]').digest('hex'));
+  assert.equal(routing([accounts[0]]).get('tt').partner, undefined);
+  for (const patch of [{ agent: 'main' }, { agent: 'partner' }, { peer: 'user-b' }, { accountId: 'account-b' },
+    { peer: '' }, { accountId: ' account-a' }]) {
+    assert.throws(() => routing([{ ...accounts[0], ...patch }, accounts[1]]), /binding/);
   }
 });
 

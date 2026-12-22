@@ -23,8 +23,9 @@ timeout(time: 20, unit: 'MINUTES') {
             stage('Test') {
                 sh 'npm run check'
                 sh 'npm test'
+                sh 'python3 -B tests/release_test.py'
             }
-            stage('Build') {
+            stage('Build V3') {
                 sh 'npm run build && tar -czf "$PACKAGE" -C dist .'
                 sh 'npm run verify -- "$PACKAGE"'
                 sh 'shasum -a 256 "$PACKAGE" > "$PACKAGE.sha256"'

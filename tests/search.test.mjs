@@ -1,17 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fixture } from './fixtures.mjs';
-const { registerSearch, searchResult } = await import('../src/modules/search/index.mjs');
+const { search: runSearch, searchResult } = await import('../src/modules/search/index.mjs');
 
 function setup(test, fetch) {
-  const { config, context } = fixture(test);
-  process.env.OPENCLAW_RELAY_KEY = 'test-only';
-  test.after(() => { process.env.OPENCLAW_RELAY_KEY = ''; });
+  const { routes } = fixture(test);
   const requests = test.mock.method(globalThis, 'fetch', fetch);
-  let factory;
-  registerSearch({ config, registerTool(create) { factory = create; } });
+  const searches = new Map();
   function search(agent, runId, query, signal) {
-    return factory({ ...context(agent), runId }).execute('call', { query }, signal);
+    return runSearch({ baseUrl: 'https://relay.example.org/v1', key: 'test-only', target: routes.get(agent),
+      params: { query }, runId, signal }, searches);
   }
   return { search, requests };
 }
@@ -37,7 +35,7 @@ test('parallel or repeated calls share one lookup per owner and run, not across 
   const { search, requests } = setup(test, success);
   const first = search('tt', 'turn-1', '北京天气');
   await assert.rejects(search('tt', 'turn-1', '上海天气'), /不再重试/);
-  assert.equal((await first).details.answer, 'Answer');
+  assert.equal((await first).answer, 'Answer');
   await assert.rejects(search('tt', 'turn-1', '北京天气'), /不再重试/);
   assert.equal(requests.mock.callCount(), 1);
   const body = JSON.parse(requests.mock.calls[0].arguments[1].body);
