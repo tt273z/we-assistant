@@ -1,9 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { join } from 'node:path';
-
-export const channel = 'openclaw-weixin';
-export const databasePath = join(process.env.OPENCLAW_STATE_DIR || join(homedir(), '.openclaw'), 'weixin-reminders.sqlite');
 const settings = process.env.WE_ASSISTANT_SETTINGS || new URL('../../settings.local.json', import.meta.url);
 export const names = JSON.parse(readFileSync(settings, 'utf8'));
 for (const agent of ['tt', 'partner']) {

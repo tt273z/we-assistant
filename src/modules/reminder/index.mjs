@@ -1,8 +1,3 @@
-import { databasePath } from '../../core/config.mjs';
-import { registerBoundTool } from '../../core/permissions.mjs';
-import { manage } from './repository.mjs';
-import { registerScheduler } from './scheduler.mjs';
-
 const toolName = 'weixin_reminder';
 const parameters = {
   type: 'object', additionalProperties: false, required: ['action'],
@@ -18,10 +13,7 @@ const parameters = {
   }
 };
 
-export function registerReminders(api) {
-  registerBoundTool(api, {
-    name: toolName, label: '微信个人和情侣提醒', parameters,
-    description: '管理微信定时文字提醒。只在明确要求时给伴侣或双方创建。一次性用 afterSeconds 或 at，重复用 time 和可选 weekdays。list 返回 self 本人、to_partner 发给伴侣、from_partner 收到的提醒。',
-  }, ({ target, params }) => manage(databasePath, target, params));
-  registerScheduler(api);
-}
+export const definition = {
+  name: toolName, label: '微信个人和情侣提醒', parameters,
+  description: '管理微信定时文字提醒。只在明确要求时给伴侣或双方创建。一次性用 afterSeconds 或 at，重复用 time 和可选 weekdays。list 返回 self 本人、to_partner 发给伴侣、from_partner 收到的提醒。',
+};

@@ -1,6 +1,13 @@
-index.mjs
 package.json
-openclaw.plugin.json
+config.example.json
+src/main.mjs
+src/agent/assistant.mjs
+src/agent/receipts.mjs
+src/service.mjs
+src/transport.mjs
+src/runtime.mjs
+src/weixin/typing.mjs
+src/weixin/login.mjs
 migrations/001_create_reminders.sql
 migrations/002_add_reminder_sender.sql
 migrations/003_create_memories.sql
@@ -13,7 +20,6 @@ src/core/config.mjs
 src/core/database.mjs
 src/core/identity.mjs
 src/core/permissions.mjs
-src/core/weixin.mjs
 src/modules/memory/index.mjs
 src/modules/memory/repository.mjs
 src/modules/memory/schema.mjs

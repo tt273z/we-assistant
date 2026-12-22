@@ -1,0 +1,35 @@
+[Unit]
+Description=We Assistant V3 private text service
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=4
+
+[Service]
+Type=simple
+User=we-assistant
+Group=we-assistant
+WorkingDirectory=/opt/we-assistant-v3
+StateDirectory=we-assistant-v3
+StateDirectoryMode=0700
+Environment=WE_V3_DIR=/var/lib/we-assistant-v3
+Environment=WE_V3_EXCLUSIVE=yes
+Environment=TZ=Asia/Shanghai
+EnvironmentFile=/etc/we-assistant-v3/relay.env
+ExecStartPre=/usr/local/bin/node src/main.mjs check
+ExecStart=/usr/local/bin/node --max-old-space-size=128 src/main.mjs serve
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=135
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

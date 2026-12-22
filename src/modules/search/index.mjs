@@ -1,9 +1,7 @@
-import { registerBoundTool } from '../../core/permissions.mjs';
-
 const searchTimeoutMs = 35_000;
 const runRetentionMs = 60 * 60 * 1000;
 
-const definition = {
+export const definition = {
   name: 'we_search', label: '联网查证',
   description: '查证实时或公开信息，返回摘要与来源。每轮最多一次，合并关键词，失败不重试。禁止传私人信息、聊天记录或凭证。',
   parameters: {
@@ -36,15 +34,13 @@ export function searchResult(response) {
   return { answer, sources };
 }
 
-async function search({ config, params, signal, target, runId }, searches) {
+export async function search({ baseUrl, key, params, signal, target, runId }, searches) {
   const query = params.query?.trim();
   if (!query || query.length > 400 || /(?:sk-[\w-]{12,}|Bearer\s+\S+|-----BEGIN .*PRIVATE KEY-----)/i.test(query)) {
     throw new Error('请使用不含凭证的简短公开查询词。');
   }
-  const relay = config.models?.providers?.relay;
-  const key = process.env.OPENCLAW_RELAY_KEY;
-  if (relay?.api !== 'openai-responses' || !key) throw new Error('搜索中转尚未配置。');
-  const endpoint = new URL(`${relay.baseUrl.replace(/\/+$/, '')}/responses`);
+  if (!baseUrl || !key) throw new Error('搜索中转尚未配置。');
+  const endpoint = new URL(`${baseUrl.replace(/\/+$/, '')}/responses`);
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) throw new Error('搜索地址配置无效。');
   signal?.throwIfAborted();
   if (runId) {
@@ -75,9 +71,4 @@ async function search({ config, params, signal, target, runId }, searches) {
   }
   if (!response.ok) throw new Error(`搜索中转请求失败（HTTP ${response.status}）。`);
   return searchResult(result);
-}
-
-export function registerSearch(api) {
-  const searches = new Map();
-  registerBoundTool(api, definition, request => search(request, searches));
 }
