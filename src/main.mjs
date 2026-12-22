@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createResponses, createWeixin } from './transport.mjs';
 
@@ -10,11 +10,20 @@ async function main() {
   const location = process.env.WE_V3_DIR;
   if (!['check', 'serve'].includes(mode) || !location) throw new Error('Missing mode or state directory');
   const directory = resolve(location);
-  if (statSync(directory).mode & 0o077 || existsSync(join(directory, 'openclaw.json'))) throw new Error('Unsafe state directory');
+  const directoryInfo = lstatSync(directory);
+  const owned = typeof process.getuid !== 'function' || directoryInfo.uid === process.getuid();
+  if (!directoryInfo.isDirectory() || directoryInfo.isSymbolicLink() || !owned ||
+      directoryInfo.mode & 0o077 || existsSync(join(directory, 'openclaw.json'))) throw new Error('Unsafe state directory');
   function read(name) {
     const path = join(directory, name);
-    if (statSync(path).mode & 0o077) throw new Error('Unsafe configuration permissions');
-    return readFileSync(path, 'utf8');
+    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      const info = fstatSync(fd);
+      if (!info.isFile() || info.mode & 0o077 || (typeof process.getuid === 'function' && info.uid !== process.getuid())) {
+        throw new Error('Unsafe configuration permissions');
+      }
+      return readFileSync(fd, 'utf8');
+    } finally { closeSync(fd); }
   }
   const { baseUrl, agents, port = 18790 } = JSON.parse(read('v3.local.json'));
   if (!Array.isArray(agents) || !agents.length || agents.some(agent => !['tt', 'partner'].includes(agent)) ||

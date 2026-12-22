@@ -41,3 +41,13 @@ export function openStore(path) {
     throw error;
   }
 }
+
+export function withStore(store, action) {
+  const database = typeof store === 'string' ? openStore(store) : store;
+  try {
+    return action(database);
+  } finally {
+    if (database.isTransaction) database.exec('ROLLBACK');
+    if (database !== store) database.close();
+  }
+}

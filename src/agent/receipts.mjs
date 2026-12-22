@@ -23,19 +23,19 @@ function movieList(result, status) {
   if (text.length <= 3500) return text;
 }
 
-export function watchlistCommand(text, path, target, reserveTurn) {
+export function watchlistCommand(text, store, target, reserveTurn) {
   if (!target.partner) return;
   const addition = text.match(/^(?:请)?(?:帮我)?(?:把|将)\s*《([^《》\r\n]{1,100})》\s*(?:加入|添加到|加到)(?:我们的|咱们的|共同的?)(?:待看)?(?:片单|电影清单)[。！!]?$/u);
   if (addition) {
     const title = addition[1].trim();
     if (!title || title.normalize('NFKC').length > 100) return;
     reserveTurn();
-    return movieReceipt(addSharedMovie(path, target, title), title);
+    return movieReceipt(addSharedMovie(store, target, title), title);
   }
   const list = text.match(/^(?:请)?(?:帮我)?(?:看看|查看|列出|显示|查一下)?(?:我们的|咱们的|共同的?)(待看|已看)(?:片单|电影清单|电影)(?:有哪些|有什么)?[？?。！!]?$/u);
   if (list) {
     const status = list[1] === '待看' ? 'active' : 'completed';
-    return movieList(memory(path, target, { ...watchlist, action: 'list', status }), status);
+    return movieList(memory(store, target, { ...watchlist, action: 'list', status }), status);
   }
 }
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { openStore } from '../../core/database.mjs';
+import { openStore, withStore } from '../../core/database.mjs';
 import { spaces } from '../../core/permissions.mjs';
 import { actions, scopes, preferenceCategories, definition } from './schema.mjs';
 
@@ -85,36 +85,28 @@ function change(database, params, access, now) {
     .get(completedAt, now, row.id, row.space);
 }
 
-export function addSharedMovie(path, target, title, now = Date.now()) {
+export function addSharedMovie(store, target, title, now = Date.now()) {
   const access = spaces(target);
   if (!access.shared) throw new Error('双方绑定不完整，不能共享。');
   const params = { scope: 'shared', category: '电影', key: title };
-  const database = openStore(path);
-  try {
+  return withStore(store, database => {
     database.exec('BEGIN IMMEDIATE');
     const [existing] = list(database, target, params, access).items;
     const item = existing ?? present(save(database, target, params, access, now), target);
     database.exec('COMMIT');
     return { action: 'save', item, existing: Boolean(existing) };
-  } finally {
-    if (database.isTransaction) database.exec('ROLLBACK');
-    database.close();
-  }
+  });
 }
 
-export function memory(path, target, params, now = Date.now()) {
+export function memory(store, target, params, now = Date.now()) {
   if (!actions.includes(params.action) || (params.scope != null && !scopes.includes(params.scope))) throw new Error('不支持该记忆操作。');
   if (Object.keys(params).some(field => !Object.hasOwn(definition.parameters.properties, field))) throw new Error('不能自行指定用户或存储空间。');
   const access = spaces(target);
-  const database = openStore(path);
-  try {
+  return withStore(store, database => {
     if (params.action === 'list' || params.action === 'search') return list(database, target, params, access);
     database.exec('BEGIN IMMEDIATE');
     const row = params.action === 'save' ? save(database, target, params, access, now) : change(database, params, access, now);
     database.exec('COMMIT');
     return { action: params.action, item: present(row, target) };
-  } finally {
-    if (database.isTransaction) database.exec('ROLLBACK');
-    database.close();
-  }
+  });
 }

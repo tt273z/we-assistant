@@ -16,9 +16,11 @@ export function createService({ directory, accounts, baseUrl, key, report = () =
   const path = join(directory, 'weixin-reminders.sqlite');
   const respond = createResponses(baseUrl, key);
   if (new Set(accounts.map(account => account.token)).size !== accounts.length) throw new Error('Duplicate credential');
+  const monitor = new Map();
   const bindings = accounts.map(account => {
     const request = createWeixin(account);
-    return { ...account, request, typing: createTyping(account.peer, request, report) };
+    return { ...account, request, heartbeat: () => monitor.set(account.agent, Date.now()),
+      typing: createTyping(account.peer, request, report) };
   });
   async function notify(target, text) {
     const bound = accounts.find(account => account.accountId === target.accountId && account.peer === target.to && account.agent === target.agent);
@@ -26,14 +28,25 @@ export function createService({ directory, accounts, baseUrl, key, report = () =
     await runtime.clients.get(bound.accountId).notify(text);
     return true;
   }
-  const onTurn = createAssistant({ accounts, routes, relay: { baseUrl, key }, path, respond, notify, report });
-  const runtime = openRuntime({ path: join(directory, 'sessions.sqlite'), accounts: bindings, onTurn, report });
   const database = openStore(path);
-  const monitor = new Map();
+  let runtime;
+  try {
+    const onTurn = createAssistant({ accounts, routes, relay: { baseUrl, key }, store: database, respond, notify, report });
+    runtime = openRuntime({ path: join(directory, 'sessions.sqlite'), accounts: bindings, onTurn, report });
+  } catch (error) {
+    database.close();
+    throw error;
+  }
   let lastTick = 0;
+  let lastRecover = 0;
   const tick = async () => {
-    recoverUncertain(database, Date.now());
-    await deliver(database, routes, notify);
+    const now = Date.now();
+    if (!lastRecover || now - lastRecover >= 30_000) {
+      recoverUncertain(database, now);
+      lastRecover = now;
+    }
+    lastTick = Date.now();
+    await deliver(database, routes, notify, Date.now(), () => { lastTick = Date.now(); });
     lastTick = Date.now();
   };
 

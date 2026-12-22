@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { openStore } from '../../core/database.mjs';
+import { withStore } from '../../core/database.mjs';
 import { localTime, schedule } from './time.mjs';
 
 function describe(row, owner) {
@@ -12,15 +12,21 @@ function addReminder(database, owner, recipient, body, { due, repeat }) {
   const sender = recipient.owner === owner ? null : owner;
   const duplicate = database.prepare(`SELECT * FROM reminders WHERE owner=? AND sender IS ? AND body=? AND repeat IS ? AND status='pending' AND abs(due-?) < 1000`).get(recipient.owner, sender, body, repeat, due);
   if (duplicate) return describe(duplicate, owner);
-  const id = randomUUID().slice(0, 8);
-  const saved = database.prepare(`INSERT INTO reminders(id,owner,agent,body,due,repeat,sender)
-    VALUES(?,?,?,?,?,?,?) RETURNING *`).get(id, recipient.owner, recipient.agent, body, due, repeat, sender);
-  return describe(saved, owner);
+  const insert = database.prepare(`INSERT INTO reminders(id,owner,agent,body,due,repeat,sender)
+    VALUES(?,?,?,?,?,?,?) RETURNING *`);
+  for (let attempt = 0; ; attempt++) {
+    const id = randomUUID().replace(/-/g, '').slice(0, 16);
+    try {
+      const saved = insert.get(id, recipient.owner, recipient.agent, body, due, repeat, sender);
+      return describe(saved, owner);
+    } catch (error) {
+      if (attempt >= 2 || !/UNIQUE constraint failed: reminders\.id/.test(error.message ?? '')) throw error;
+    }
+  }
 }
 
-export function manage(path, target, params, now = Date.now()) {
-  const database = openStore(path);
-  try {
+export function manage(store, target, params, now = Date.now()) {
+  return withStore(store, database => {
     const { owner } = target;
     if (params.action === 'list') return database.prepare('SELECT * FROM reminders WHERE owner=? OR sender=? ORDER BY due').all(owner, owner).map(row => describe(row, owner));
     database.exec('BEGIN IMMEDIATE');
@@ -55,10 +61,7 @@ export function manage(path, target, params, now = Date.now()) {
     }
     database.exec('COMMIT');
     return result;
-  } finally {
-    if (database.isTransaction) database.exec('ROLLBACK');
-    database.close();
-  }
+  });
 }
 
 export function recoverUncertain(database, now) {
