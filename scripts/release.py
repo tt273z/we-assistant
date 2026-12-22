@@ -44,7 +44,7 @@ def unpack(source, digest, target):
         content = compressed.read(MAX_CONTENT + 1)
     require(len(content) <= MAX_CONTENT, 'Oversized content')
     allowed = set(MANIFEST.read_text().splitlines())
-    require({'v3/main.mjs', 'v3/service.mjs', 'package.json'} <= allowed, 'Not a V3 manifest')
+    require({'src/main.mjs', 'src/service.mjs', 'package.json'} <= allowed, 'Not a V3 manifest')
     directories = {str(parent) for name in allowed for parent in Path(name).parents}
     target.mkdir()
     with tarfile.open(fileobj=io.BytesIO(content), mode='r:') as archive:
@@ -154,7 +154,7 @@ def release(mode, value):
         if mode == '--restore':
             require(re.fullmatch(r'v3-release-\d{8}T\d{6}Z-[\w-]{8}', value), 'Invalid version')
             source = BACKUPS / value / 'code'
-            require((source / 'v3/main.mjs').is_file() and (source / MARKER).is_file(), 'Invalid backup')
+            require((source / 'src/main.mjs').is_file() and (source / MARKER).is_file(), 'Invalid backup')
             shutil.copytree(source, candidate)
         else:
             unpack(ARCHIVE, value, candidate)

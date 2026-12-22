@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fixture } from './fixtures.mjs';
 import { backToV2, fromV2 } from '../scripts/handoff.mjs';
-import { openRuntime } from '../v3/runtime.mjs';
+import { openRuntime } from '../src/runtime.mjs';
 const { memory } = await import('../src/modules/memory/repository.mjs');
 const { manage } = await import('../src/modules/reminder/repository.mjs');
 

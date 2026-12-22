@@ -21,7 +21,7 @@ Node.js 24.24.0，运行时不需要 npm 包或 OpenClaw。仅限已绑定的单
 ```sh
 npm run check && npm test
 npm run build
-node --max-old-space-size=128 v3/bench.mjs
+npm run bench
 ```
 
 `dist/` 是唯一发布目录。Jenkins 只归档并发布 V3，运行包不含私有配置、数据库、离线迁移脚本、systemd 单元或服务端发布脚本。部署入口见仓库根目录 README。
@@ -38,7 +38,7 @@ export WE_V3_DIR="$HOME/.we-assistant-test"
 mkdir -m 700 "$WE_V3_DIR"
 cp config.example.json "$WE_V3_DIR/settings.local.json"
 chmod 600 "$WE_V3_DIR/settings.local.json"
-node v3/login.mjs "$WE_V3_DIR/tt.local.json"
+node src/weixin/login.mjs "$WE_V3_DIR/tt.local.json"
 ```
 
 在该目录中创建 `v3.local.json`（权限 0600），替换为自己的 HTTPS Responses 中转根地址，不含 `/responses`。若要测试两个独立账号，为 `partner` 单独扫码生成 `partner.local.json`，在 `agents` 加入 `"partner"`。可选的 `names-tt.md`、`names-partner.md` 只放该账号的称呼说明，不放令牌或其他秘密。账号字段 `accountId`、`peer` 决定长期数据归属，不可随意修改。
@@ -50,8 +50,8 @@ node v3/login.mjs "$WE_V3_DIR/tt.local.json"
 在私有环境中设置 `WE_RELAY_KEY`，确认没有其他程序轮询同一账号，再运行：
 
 ```sh
-node v3/main.mjs check
-WE_V3_EXCLUSIVE=yes node --max-old-space-size=128 v3/main.mjs serve
+npm run config:check
+WE_V3_EXCLUSIVE=yes npm start
 ```
 
 `check` 只校验本地配置，不验证上游凭证。`serve` 会实际轮询和发送并可能产生模型费用。另一终端执行 `curl -fsS http://127.0.0.1:18790/readyz`。就绪要求所有账号近期轮询成功、调度器完成过检查，不代表能成功推理或已送达。`login_required` 意味着需停机检查账号并重新授权，不能无条件重试。日志不记录消息原文或令牌。停止时用 SIGTERM，等待正在处理的请求结束。

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createInterface } from 'node:readline/promises';
 import { existsSync, writeFileSync } from 'node:fs';
-import { login } from './transport.mjs';
+import { login } from '../transport.mjs';
 
 const destination = process.argv[2];
 if (!destination?.endsWith('.local.json') || existsSync(destination) || !process.stdout.isTTY || !process.stdin.isTTY) {

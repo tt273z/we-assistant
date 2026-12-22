@@ -25,8 +25,8 @@ class ReleaseTests(unittest.TestCase):
         self.archive = self.root / 'candidate.tar.gz'
         self.backups = self.root / 'backups'
         self.state.mkdir()
-        (self.live / 'v3').mkdir(parents=True)
-        (self.live / 'v3/main.mjs').write_text('previous')
+        (self.live / 'src').mkdir(parents=True)
+        (self.live / 'src/main.mjs').write_text('previous')
         (self.live / release.MARKER).write_text('a' * 64)
         for file in ['sessions.sqlite', 'weixin-reminders.sqlite']:
             with closing(sqlite3.connect(self.state / file)) as database:
@@ -47,18 +47,18 @@ class ReleaseTests(unittest.TestCase):
 
     def test_validate_only(self):
         release.release('--validate', self.package())
-        self.assertEqual((self.live / 'v3/main.mjs').read_text(), 'previous')
+        self.assertEqual((self.live / 'src/main.mjs').read_text(), 'previous')
         self.assertFalse(self.backups.exists())
 
     def test_reject_invalid_before_stop(self):
         with patch.object(release, 'stop') as stop:
-            for name in ['../escape', 'openclaw.plugin.json', 'settings.local.json', 'v3/main.mjs']:
+            for name in ['../escape', 'openclaw.plugin.json', 'settings.local.json', 'src/main.mjs']:
                 extra = tarfile.TarInfo(name)
                 extra.size = 1
                 with self.assertRaises(RuntimeError):
                     release.release('--activate', self.package(extra))
             with self.assertRaises(RuntimeError):
-                release.release('--activate', self.package(skip='v3/service.mjs'))
+                release.release('--activate', self.package(skip='src/service.mjs'))
             with self.assertRaises(RuntimeError):
                 release.release('--activate', '0' * 64)
             with self.assertRaises(RuntimeError):
@@ -92,7 +92,7 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'missing account'):
                 release.release('--activate', self.package())
             self.assertEqual(launch.call_count, 2)
-        self.assertEqual((self.live / 'v3/main.mjs').read_text(), 'previous')
+        self.assertEqual((self.live / 'src/main.mjs').read_text(), 'previous')
         with closing(sqlite3.connect(self.db)) as database:
             self.assertEqual(database.execute('SELECT count(*) FROM reminders').fetchone(), (1,))
 
@@ -104,7 +104,7 @@ class ReleaseTests(unittest.TestCase):
             previous = next(self.backups.iterdir())
             self.assertTrue((previous / 'sessions.sqlite').is_file())
             release.release('--restore', previous.name)
-            self.assertEqual((self.live / 'v3/main.mjs').read_text(), 'previous')
+            self.assertEqual((self.live / 'src/main.mjs').read_text(), 'previous')
 
 
 if __name__ == '__main__':

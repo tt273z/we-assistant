@@ -1,19 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
-import { names } from '../src/core/config.mjs';
-import { useMemory } from '../src/modules/memory/index.mjs';
-import { addSharedMovie, memory } from '../src/modules/memory/repository.mjs';
-import { definition as memoryTool } from '../src/modules/memory/schema.mjs';
-import { definition as reminderTool } from '../src/modules/reminder/index.mjs';
-import { manage } from '../src/modules/reminder/repository.mjs';
-import { localTime } from '../src/modules/reminder/time.mjs';
-import { relayCommand } from '../src/modules/relay/index.mjs';
-import { definition as searchTool, search } from '../src/modules/search/index.mjs';
-import { answerText } from './runtime.mjs';
+import { names } from '../core/config.mjs';
+import { useMemory } from '../modules/memory/index.mjs';
+import { addSharedMovie, memory } from '../modules/memory/repository.mjs';
+import { definition as memoryTool } from '../modules/memory/schema.mjs';
+import { definition as reminderTool } from '../modules/reminder/index.mjs';
+import { manage } from '../modules/reminder/repository.mjs';
+import { localTime } from '../modules/reminder/time.mjs';
+import { relayCommand } from '../modules/relay/index.mjs';
+import { definition as searchTool, search } from '../modules/search/index.mjs';
+import { answerText } from '../runtime.mjs';
 import { confirmation, isSimpleMovieAdd, lookupEvidence, watchlistCommand } from './receipts.mjs';
 
 const rules = ['common', 'reminder', 'relay', 'memory', 'search'].map(name =>
-  readFileSync(new URL(`../prompts/${name}.md`, import.meta.url), 'utf8')).join('\n');
+  readFileSync(new URL(`../../prompts/${name}.md`, import.meta.url), 'utf8')).join('\n');
 const confirmOnly = { type: 'boolean', description: '只需单项写入回执（包括先查 ID 再修改）或列出共同待看/已看片单时设 true。多项任务、推荐、解释、指定回复格式时省略。' };
 const loopRules = '明确新增一部共同待看电影时，直接 we_memory.save（scope=shared、category=电影、key=片名），不预查。无备注且无需通知时系统自动查重并保留原状态和备注。只需确认时设 confirmOnly=true。查询共同片单只需列片名时用 list，指定 scope、category、status 和 confirmOnly=true。';
 const tools = [memoryTool, reminderTool, searchTool].map(({ name, description, parameters }) => ({

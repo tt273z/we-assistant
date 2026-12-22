@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fixture } from './fixtures.mjs';
-import { createResponses, createWeixin, login } from '../v3/transport.mjs';
-const { createService } = await import('../v3/service.mjs');
+import { createResponses, createWeixin, login } from '../src/transport.mjs';
+const { createService } = await import('../src/service.mjs');
 const { manage } = await import('../src/modules/reminder/repository.mjs');
 const { memory } = await import('../src/modules/memory/repository.mjs');
 

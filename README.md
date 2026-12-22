@@ -4,7 +4,7 @@
 
 ## 使用和开发
 
-使用 Node.js 24.16+（CI 使用 24.24.0）或 26.1+。发布脚本测试需要 Python 3.10+。初次扫码、配置、性能测试及离线数据交接见 [V3 运行说明](v3/README.md)。
+使用 Node.js 24.16+（CI 使用 24.24.0）或 26.1+。发布脚本测试需要 Python 3.10+。初次扫码、配置、性能测试及离线数据交接见 [运行说明](docs/operations.md)。
 
 ```sh
 npm run check
@@ -19,9 +19,9 @@ npm run verify -- we-assistant-local.tar.gz
 
 | 路径 | 说明 |
 | --- | --- |
-| `v3/main.mjs`、`v3/service.mjs` | 入口、健康检查、独立账号轮询、定时任务及优雅停机 |
-| `v3/runtime.mjs`、`v3/transport.mjs`、`v3/typing.mjs` | 消息验证、收件游标、回复防重、上下文及输入提示 |
-| `v3/assistant.mjs`、`v3/receipts.mjs` | 模型与工具循环、工具参数验证、确定性指令和回执 |
+| `src/main.mjs`、`src/service.mjs` | 入口、健康检查、独立账号轮询、定时任务及优雅停机 |
+| `src/runtime.mjs`、`src/transport.mjs`、`src/weixin/` | 消息验证、收件游标、回复防重、上下文及输入提示 |
+| `src/agent/` | 模型与工具循环、工具参数验证、确定性指令和回执 |
 | `src/core/`、`src/modules/` | 身份和权限、数据迁移、记忆、提醒、传话及查证 |
 | `prompts/` | 回复风格和业务规则；账号的私人称呼说明不入库 |
 | `scripts/handoff.mjs` | 一次性离线交接；日常发布不运行它 |

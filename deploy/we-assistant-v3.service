@@ -16,8 +16,8 @@ Environment=WE_V3_DIR=/var/lib/we-assistant-v3
 Environment=WE_V3_EXCLUSIVE=yes
 Environment=TZ=Asia/Shanghai
 EnvironmentFile=/etc/we-assistant-v3/relay.env
-ExecStartPre=/usr/local/bin/node v3/main.mjs check
-ExecStart=/usr/local/bin/node --max-old-space-size=128 v3/main.mjs serve
+ExecStartPre=/usr/local/bin/node src/main.mjs check
+ExecStart=/usr/local/bin/node --max-old-space-size=128 src/main.mjs serve
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=135

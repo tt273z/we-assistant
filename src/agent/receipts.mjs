@@ -1,5 +1,5 @@
-import { names } from '../src/core/config.mjs';
-import { addSharedMovie, memory } from '../src/modules/memory/repository.mjs';
+import { names } from '../core/config.mjs';
+import { addSharedMovie, memory } from '../modules/memory/repository.mjs';
 
 const watchlist = { scope: 'shared', category: '电影' };
 const labels = { private: '私人记忆', shared: '共同清单', preference: '共享偏好' };

@@ -2,14 +2,14 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { openStore } from '../src/core/database.mjs';
-import { recoverUncertain } from '../src/modules/reminder/repository.mjs';
-import { deliver } from '../src/modules/reminder/scheduler.mjs';
-import { routing } from '../src/core/identity.mjs';
-import { createAssistant } from './assistant.mjs';
+import { openStore } from './core/database.mjs';
+import { recoverUncertain } from './modules/reminder/repository.mjs';
+import { deliver } from './modules/reminder/scheduler.mjs';
+import { routing } from './core/identity.mjs';
+import { createAssistant } from './agent/assistant.mjs';
 import { openRuntime } from './runtime.mjs';
 import { createResponses, createWeixin } from './transport.mjs';
-import { createTyping } from './typing.mjs';
+import { createTyping } from './weixin/typing.mjs';
 
 export function createService({ directory, accounts, baseUrl, key, report = () => {} }) {
   const routes = routing(accounts);

@@ -10,7 +10,7 @@ actual=$(tar -tzf "$archive" | sed -e 's|^\./||' -e '/^$/d' -e '/\/$/d' | LC_ALL
 tar -xzf "$archive" -C "$scratch"
 [[ -z "$(find "$scratch" ! -type f ! -type d -print)" ]]
 mkdir "$scratch/tests" "$scratch/state"
-cp tests/fixtures.mjs tests/v3-integration.test.mjs "$scratch/tests/"
+cp tests/fixtures.mjs tests/integration.test.mjs "$scratch/tests/"
 cd "$scratch"
 cp config.example.json state/settings.local.json
 chmod 600 state/settings.local.json
@@ -18,5 +18,5 @@ printf '%s\n' '{"agents":["tt","partner"],"baseUrl":"https://relay.example.org/v
 for agent in tt partner; do
     printf '{"accountId":"account-%s","peer":"peer-%s","token":"test-%s"}\n' "$agent" "$agent" "$agent" > "state/$agent.local.json"
 done
-WE_V3_DIR="$scratch/state" WE_RELAY_KEY=mock node v3/main.mjs check
-node --test tests/v3-integration.test.mjs
+WE_V3_DIR="$scratch/state" WE_RELAY_KEY=mock node src/main.mjs check
+node --test tests/integration.test.mjs

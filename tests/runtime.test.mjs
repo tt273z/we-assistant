@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { answerText, openRuntime, parseUpdates } from '../v3/runtime.mjs';
-import { createTyping } from '../v3/typing.mjs';
+import { answerText, openRuntime, parseUpdates } from '../src/runtime.mjs';
+import { createTyping } from '../src/weixin/typing.mjs';
 
 test('V3 typing refreshes, cancels, and isolates ticket failures from subsequent turns', async test => {
   test.mock.timers.enable({ apis: ['setTimeout'] });

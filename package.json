@@ -8,9 +8,9 @@
     "check": "node scripts/build.mjs --check",
     "test": "node --test tests/*.test.mjs",
     "build": "node scripts/build.mjs",
-    "start": "node v3/main.mjs serve",
-    "config:check": "node v3/main.mjs check",
-    "bench": "node --max-old-space-size=128 v3/bench.mjs",
+    "start": "node --max-old-space-size=128 src/main.mjs serve",
+    "config:check": "node src/main.mjs check",
+    "bench": "node --max-old-space-size=128 scripts/bench.mjs",
     "verify": "bash deploy/verify.sh"
   }
 }

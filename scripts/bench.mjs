@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 process.env.WE_ASSISTANT_SETTINGS = fileURLToPath(new URL('../config.example.json', import.meta.url));
-const { createService } = await import('./service.mjs');
+const { createService } = await import('../src/service.mjs');
 const count = Number(process.argv[2] ?? 1000);
 assert.ok(Number.isSafeInteger(count) && count >= 2 && count % 2 === 0);
 const controller = new AbortController();
